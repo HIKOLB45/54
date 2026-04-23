@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CANOPY OS - GOD MODE</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+    
+    <style>
+        /* ==========================================
+           CANOPY OS - ДИЗАЙН РІВНЯ APPLE / TESLA
+           ========================================== */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;500;700;900&display=swap');
+        
+        :root {
+            --glow-green: #00ff88;
+            --glow-blue: #0088ff;
+            --glow-red: #ff3366;
+            --glass-bg: rgba(10, 10, 15, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.08);
+        }
+
+        body { 
+            margin: 0; overflow: hidden; background: #030305; 
+            font-family: 'Inter', sans-serif; color: #fff; user-select: none; 
+        }
+        
+        #canvas-container { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; }
+        
+        /* Завантажувальний екран */
+        #loader {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #000; z-index: 9999; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; transition: opacity 1s;
+        }
+        .spinner { width: 50px; height: 50px; border: 3px solid rgba(0,255,136,0.3); border-top-color: var(--glow-green); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* Верхня панель (Header) */
+        header {
+            position: absolute; top: 0; width: 100%; padding: 20px 40px; box-sizing: border-box;
+            display: flex; justify-content: space-between; align-items: center; z-index: 100;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.9), transparent);
+            backdrop-filter: blur(5px);
+        }
+        .logo { font-size: 28px; font-weight: 900; letter-spacing: 4px; background: linear-gradient(90deg, var(--glow-green), var(--glow-blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .version { font-size: 10px; border: 1px solid var(--glow-green); color: var(--glow-green); padding: 2px 6px; border-radius: 10px; vertical-align: top; margin-left: 10px;}
+
+        /* Бокові панелі - Ультра Скло */
+        .panel { 
+            position: absolute; top: 90px; width: 340px; max-height: calc(100vh - 120px); overflow-y: auto;
+            background: var(--glass-bg); padding: 30px; border-radius: 24px; 
+            box-shadow: 0 30px 60px rgba(0,0,0,0.9), inset 0 0 0 1px var(--glass-border); 
+            z-index: 10; backdrop-filter: blur(25px); transition: 0.4s;
+        }
+        .panel::-webkit-scrollbar { width: 0px; } /* Ховаємо скрол для чистоти */
+
+        #panel-left { left: 30px; }
+        #panel-right { right: 30px; }
+
+        h2 { font-size: 14px; margin: 0 0 20px 0; text-transform: uppercase; letter-spacing: 3px; color: #888; display: flex; align-items: center; }
+        h2::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #333, transparent); margin-left: 15px; }
+
+        /* Контроли */
+        .control-group { margin-bottom: 25px; }
+        label { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 13px; font-weight: 700; color: #ddd; }
+        span.val { color: var(--glow-green); text-shadow: 0 0 10px rgba(0,255,136,0.5); font-size: 15px; }
+        
+        /* Кастомні повзунки (Range) */
+        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: #222; border-radius: 2px; }
+        input[type=range]::-webkit-slider-thumb { height: 18px; width: 18px; border-radius: 50%; background: #fff; cursor: pointer; -webkit-appearance: none; margin-top: -7px; box-shadow: 0 0 15px rgba(255,255,255,0.8); transition: 0.2s; }
+        input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.2); }
+
+        /* Сітка кнопок */
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 30px; }
+        .btn-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 30px; }
+        
+        .opt-btn { 
+            background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); 
+            padding: 12px 5px; border-radius: 12px; color: #aaa; font-size: 12px; font-weight: 700; 
+            cursor: pointer; text-align: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .opt-btn:hover { background: rgba(255,255,255,0.1); color: #fff; transform: translateY(-2px); }
+        .opt-btn.active.green { background: rgba(0,255,136,0.15); border-color: var(--glow-green); color: var(--glow-green); box-shadow: 0 5px 15px rgba(0,255,136,0.2); }
+        .opt-btn.active.blue { background: rgba(0,136,255,0.15); border-color: var(--glow-blue); color: var(--glow-blue); box-shadow: 0 5px 15px rgba(0,136,255,0.2); }
+
+        /* Економіка - Чек */
+        .receipt-box { background: rgba(0,0,0,0.4); border-radius: 16px; padding: 20px; border: 1px solid rgba(255,255,255,0.05); }
+        .price-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 13px; color: #999; }
+        .price-row span:last-child { color: #fff; font-weight: 700; font-family: monospace; font-size: 14px; }
+        .total-row { display: flex; justify-content: space-between; margin-top: 15px; padding-top: 15px; border-top: 1px solid #333; font-size: 22px; font-weight: 900; color: var(--glow-green); }
+
+        /* Головні кнопки дій */
+        .action-btn { 
+            width: 100%; padding: 16px; margin-top: 15px; border: none; border-radius: 14px; 
+            font-size: 14px; font-weight: 900; cursor: pointer; transition: 0.3s; text-transform: uppercase; letter-spacing: 2px;
+        }
+        .btn-primary { background: #fff; color: #000; box-shadow: 0 5px 20px rgba(255,255,255,0.3); }
+        .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(255,255,255,0.5); }
+        .btn-blueprint { background: transparent; border: 2px solid var(--glow-blue); color: var(--glow-blue); }
+        .btn-blueprint:hover { background: rgba(0,136,255,0.1); box-shadow: 0 0 20px rgba(0,136,255,0.4); }
+
+        /* Анімація появи панелей */
+        @keyframes slideInL { from { transform: translateX(-50px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes slideInR { from { transform: translateX(50px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        #panel-left { animation: slideInL 1s ease-out forwards; animation-delay: 0.5s; opacity: 0; }
+        #panel-right { animation: slideInR 1s ease-out forwards; animation-delay: 0.7s; opacity: 0; }
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="spinner"></div>
+        <h3 style="color: var(--glow-green); letter-spacing: 5px; margin-top: 20px;">ІНІЦІАЛІЗАЦІЯ ДВИГУНА</h3>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <header>
+        <div class="logo">CANOPY <span style="color:#fff; font-weight:300">OS</span> <span class="version">V4.0 GOD</span></div>
+        <div style="font-size: 12px; color: #888; font-weight: 700; letter-spacing: 2px;">PRO CONFIGURATOR</div>
+    </header>
+
+    <div id="panel-left" class="panel">
+        <h2>Геометрія</h2>
+        
+        <div class="control-group">
+            <label>Ширина: <span class="val" id="v-w">5.0 м</span></label>
+            <input type="range" id="i-w" min="3" max="15" step="0.5" value="5">
+        </div>
+        <div class="control-group">
+            <label>Довжина: <span class="val" id="v-l">6.0 м</span></label>
+            <input type="range" id="i-l" min="3" max="30" step="0.5" value="6">
+        </div>
+        <div class="control-group">
+            <label>Висота: <span class="val" id="v-h">2.5 м</span></label>
+            <input type="range" id="i-h" min="2" max="6" step="0.1" value="2.5">
+        </div>
+
+        <h2>Конструкція</h2>
+        <div class="btn-grid">
+            <div class="opt-btn active green" id="btn-roof-flat" onclick="sys.setRoof('flat')">Прямий дах</div>
+            <div class="opt-btn" id="btn-roof-slope" onclick="sys.setRoof('slope')">Односхилий</div>
+        </div>
+
+        <h2>Матеріал Покриття</h2>
+        <div class="btn-grid">
+            <div class="opt-btn active green" id="btn-mat-poly" onclick="sys.setMaterial('poly')">Полікарбонат<br><span style="font-size:9px; color:#666">Напівпрозорий</span></div>
+            <div class="opt-btn" id="btn-mat-prof" onclick="sys.setMaterial('prof')">Профнастил<br><span style="font-size:9px; color:#666">Глухий метал</span></div>
+        </div>
+    </div>
+
+    <div id="panel-right" class="panel">
+        <h2>Атмосфера</h2>
+        <div class="btn-grid-3">
+            <div class="opt-btn active blue" id="btn-env-sun" onclick="sys.setWeather('sun')">Сонце</div>
+            <div class="opt-btn" id="btn-env-rain" onclick="sys.setWeather('rain')">Злива</div>
+            <div class="opt-btn" id="btn-env-snow" onclick="sys.setWeather('snow')">Сніг</div>
+        </div>
+
+        <h2>Масштаб</h2>
+        <div class="btn-grid-3">
+            <div class="opt-btn active blue" id="btn-scale-none" onclick="sys.setScale('none')">Пусто</div>
+            <div class="opt-btn" id="btn-scale-moto" onclick="sys.setScale('moto')">Мото</div>
+            <div class="opt-btn" id="btn-scale-car" onclick="sys.setScale('car')">Авто</div>
+        </div>
+
+        <h2>Економіка (Live)</h2>
+        <div class="receipt-box">
+            <div class="price-row"><span>Металокаркас:</span> <span id="p-metal">0 ₴</span></div>
+            <div class="price-row"><span id="lbl-roof">Полікарбонат:</span> <span id="p-roof">0 ₴</span></div>
+            <div class="price-row"><span>Монтаж та Логістика:</span> <span id="p-work">0 ₴</span></div>
+            <div class="total-row"><span>РАЗОМ:</span> <span id="p-total">0 ₴</span></div>
+        </div>
+
+        <button class="action-btn btn-blueprint" id="btn-mode-bp" onclick="sys.toggleBlueprint()">📐 Режим креслення</button>
+        <button class="action-btn btn-primary" onclick="sys.takePhoto()">📷 Експорт кадру</button>
+    </div>
+
+    <script>
+        const sys = (function() {
+            // --- 1. СТАН ТА КОНФІГУРАЦІЯ ---
+            const PRICES = { metal_kg: 55, poly_m2: 850, prof_m2: 350, work_percent: 0.4 };
+            const state = { 
+                mat: 'poly', roof: 'flat', env: 'sun', scale: 'none', 
+                blueprint: false, isBuilding: false 
+            };
+
+            // Зникання завантажувача
+            setTimeout(() => {
+                const loader = document.getElementById('loader');
+                loader.style.opacity = '0';
+                setTimeout(() => loader.remove(), 1000);
+            }, 1500);
+
+            // --- 2. ІНІЦІАЛІЗАЦІЯ THREE.JS ---
+            const container = document.getElementById('canvas-container');
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a10);
+            scene.fog = new THREE.FogExp2(0x0a0a10, 0.012);
+
+            const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(18, 12, 25);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Оптимізація для слабких ПК
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            container.appendChild(renderer.domElement);
+
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2 - 0.02; // Не під землю
+            controls.minDistance = 5;
+            controls.maxDistance = 60;
+
+            // --- 3. СВІТЛО ТА АТМОСФЕРА ---
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+            scene.add(ambientLight);
+
+            const sunLight = new THREE.DirectionalLight(0xfff5e6, 1.5);
+            sunLight.position.set(20, 40, 20);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048; 
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.bias = -0.0005;
+            const d = 25;
+            sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+            scene.add(sunLight);
+
+            // Підсвітка для креслень (Blueprint)
+            const bpLight = new THREE.AmbientLight(0xffffff, 0); // Вимкнено по замовчуванню
+            scene.add(bpLight);
+
+            // Підлога
+            const planeGeo = new THREE.PlaneGeometry(100, 100);
+            const planeMat = new THREE.MeshStandardMaterial({ color: 0x111112, roughness: 0.8, metalness: 0.2 });
+            const plane = new THREE.Mesh(planeGeo, planeMat);
+            plane.rotation.x = -Math.PI / 2;
+            plane.receiveShadow = true;
+            scene.add(plane);
+
+            const grid = new THREE.GridHelper(100, 100, 0x00ff88, 0x1a1a24);
+            grid.position.y = 0.02;
+            grid.material.opacity = 0.3;
+            grid.material.transparent = true;
+            scene.add(grid);
+
+            // --- 4. МАТЕРІАЛИ ПРОЕКТУ ---
+            const materials = {
+                metal: new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6, metalness: 0.7 }),
+                poly: new THREE.MeshPhysicalMaterial({ color: 0x88ccff, transmission: 0.9, opacity: 1, transparent: true, roughness: 0.1, metalness: 0.1, side: THREE.DoubleSide }),
+                prof: new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.8, metalness: 0.2, side: THREE.DoubleSide }),
+                blueprint: new THREE.MeshBasicMaterial({ color: 0x00ffff, wireframe: true, transparent: true, opacity: 0.8 }),
+                bpSolid: new THREE.MeshBasicMaterial({ color: 0x0a192f }), // Для перекриття ліній
+                scaleBody: new THREE.MeshStandardMaterial({ color: 0xff3366, metalness: 0.6, roughness: 0.2 }),
+                scaleDark: new THREE.MeshStandardMaterial({ color: 0x111 })
+            };
+
+            const canopyGroup = new THREE.Group(); scene.add(canopyGroup);
+            const scaleGroup = new THREE.Group(); scene.add(scaleGroup);
+            
+            // --- 5. СИСТЕМА ПОГОДИ (ЧАСТИНКИ) ---
+            let rainSystem = null, snowSystem = null;
+            
+            function createWeather() {
+                // Дощ
+                const rainGeo = new THREE.BufferGeometry();
+                const rainCount = 15000;
+                const rainPos = new Float32Array(rainCount * 3);
+                for(let i=0; i<rainCount*3; i++) {
+                    rainPos[i] = (Math.random() - 0.5) * 60; // Розкид 60м
+                    if(i%3 === 1) rainPos[i] = Math.random() * 40; // Висота 40м
+                }
+                rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+                const rainMat = new THREE.PointsMaterial({ color: 0xaaaaaa, size: 0.1, transparent: true, opacity: 0.6 });
+                rainSystem = new THREE.Points(rainGeo, rainMat);
+                rainSystem.visible = false;
+                scene.add(rainSystem);
+
+                // Сніг
+                const snowGeo = new THREE.BufferGeometry();
+                const snowCount = 10000;
+                const snowPos = new Float32Array(snowCount * 3);
+                for(let i=0; i<snowCount*3; i++) {
+                    snowPos[i] = (Math.random() - 0.5) * 60;
+                    if(i%3 === 1) snowPos[i] = Math.random() * 40;
+                }
+                snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+                // Робимо круглі сніжинки через Canvas
+                const canvas = document.createElement('canvas'); canvas.width = 16; canvas.height = 16;
+                const ctx = canvas.getContext('2d');
+                ctx.beginPath(); ctx.arc(8, 8, 6, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+                const snowTex = new THREE.CanvasTexture(canvas);
+                const snowMat = new THREE.PointsMaterial({ map: snowTex, size: 0.3, transparent: true, opacity: 0.8, depthWrite: false });
+                snowSystem = new THREE.Points(snowGeo, snowMat);
+                snowSystem.visible = false;
+                scene.add(snowSystem);
+            }
+            createWeather();
+
+            // --- 6. ГЕНЕРАТОР МАСШТАБНИХ МОДЕЛЕЙ ---
+            function updateScaleModel() {
+                while(scaleGroup.children.length > 0) scaleGroup.remove(scaleGroup.children[0]);
+                if(state.scale === 'none') return;
+
+                const mat1 = state.blueprint ? materials.blueprint : materials.scaleBody;
+                const mat2 = state.blueprint ? materials.blueprint : materials.scaleDark;
+
+                if(state.scale === 'moto') {
+                    const wGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.15, 16); wGeo.rotateZ(Math.PI/2);
+                    const w1 = new THREE.Mesh(wGeo, mat2); w1.position.set(0, 0.3, -0.7); w1.castShadow = true;
+                    const w2 = new THREE.Mesh(wGeo, mat2); w2.position.set(0, 0.3, 0.7); w2.castShadow = true;
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.5, 1.2), mat1); body.position.set(0, 0.6, 0); body.castShadow = true;
+                    scaleGroup.add(w1, w2, body);
+                } else if(state.scale === 'car') {
+                    const body1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.6, 4.5), mat1); body1.position.set(0, 0.5, 0); body1.castShadow = true;
+                    const body2 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.5, 2.2), mat1); body2.position.set(0, 1.05, -0.2); body2.castShadow = true;
+                    scaleGroup.add(body1, body2);
+                }
+            }
+
+            // --- 7. ОСНОВНИЙ БУДІВЕЛЬНИЙ ДВИГУН ---
+            function buildCanopy() {
+                if(state.isBuilding) return; // Блокуємо, якщо вже будується
+                
+                const w = parseFloat(document.getElementById('i-w').value);
+                const l = parseFloat(document.getElementById('i-l').value);
+                const h = parseFloat(document.getElementById('i-h').value);
+
+                document.getElementById('v-w').innerText = w.toFixed(1) + ' м';
+                document.getElementById('v-l').innerText = l.toFixed(1) + ' м';
+                document.getElementById('v-h').innerText = h.toFixed(1) + ' м';
+
+                // Очищення сцени
+                while(canopyGroup.children.length > 0) {
+                    const child = canopyGroup.children[0];
+                    if(child.geometry) child.geometry.dispose();
+                    canopyGroup.remove(child);
+                }
+
+                const postCount = Math.max(2, Math.ceil(l / 3) + 1); 
+                const zStep = l / (postCount - 1);
+                let metalWeight = 0;
+                const isSlope = state.roof === 'slope';
+                const slopeDiff = isSlope ? h * 0.15 : 0; // Нахил залежить від висоти
+
+                // Вибір матеріалу (Рендер чи Креслення)
+                const actMetalMat = state.blueprint ? materials.blueprint : materials.metal;
+                const actRoofMat = state.blueprint ? materials.blueprint : (state.mat === 'poly' ? materials.poly : materials.prof);
+
+                const postGeo = new THREE.BoxGeometry(0.12, 1, 0.12); // Одинична геометрія
+                
+                // Анімація: Побудова стовпів
+                for(let i = 0; i < postCount; i++) {
+                    const zPos = -l/2 + (i * zStep);
+                    const hL = h - slopeDiff;
+
+                    // Лівий стовп
+                    const pL = new THREE.Mesh(postGeo, actMetalMat);
+                    pL.position.set(-w/2 + 0.1, 0, zPos); pL.castShadow = !state.blueprint;
+                    pL.scale.set(1, 0.01, 1); // Початковий розмір для анімації
+                    canopyGroup.add(pL);
+                    new TWEEN.Tween(pL.scale).to({ y: hL }, 800 + i*100).easing(TWEEN.Easing.Cubic.Out).start();
+                    new TWEEN.Tween(pL.position).to({ y: hL/2 }, 800 + i*100).easing(TWEEN.Easing.Cubic.Out).start();
+
+                    // Правий стовп
+                    const pR = new THREE.Mesh(postGeo, actMetalMat);
+                    pR.position.set(w/2 - 0.1, 0, zPos); pR.castShadow = !state.blueprint;
+                    pR.scale.set(1, 0.01, 1);
+                    canopyGroup.add(pR);
+                    new TWEEN.Tween(pR.scale).to({ y: h }, 800 + i*100).easing(TWEEN.Easing.Cubic.Out).start();
+                    new TWEEN.Tween(pR.position).to({ y: h/2 }, 800 + i*100).easing(TWEEN.Easing.Cubic.Out).start();
+
+                    metalWeight += (h + hL) * 4.8; 
+                }
+
+                // Балки
+                const beamGeo = new THREE.BoxGeometry(w, 0.12, 0.06);
+                for(let i = 0; i < postCount; i++) {
+                    const zPos = -l/2 + (i * zStep);
+                    const beam = new THREE.Mesh(beamGeo, actMetalMat);
+                    beam.position.set(0, h - slopeDiff/2 + 0.06, zPos); 
+                    if(isSlope) beam.rotation.z = Math.atan2(slopeDiff, w);
+                    beam.castShadow = !state.blueprint;
+                    beam.scale.set(0.01, 1, 1); // Анімація росту балок
+                    canopyGroup.add(beam);
+                    new TWEEN.Tween(beam.scale).to({ x: 1 }, 600).delay(800 + i*100).easing(TWEEN.Easing.Back.Out).start();
+                    metalWeight += w * 3.8;
+                }
+
+                // Дах
+                const rGeo = new THREE.BoxGeometry(w + 0.8, 0.06, l + 0.8);
+                const roof = new THREE.Mesh(rGeo, actRoofMat);
+                const targetY = h - slopeDiff/2 + 0.18;
+                
+                // Анімація: Дах падає з неба
+                roof.position.set(0, targetY + 10, 0);
+                if(isSlope) roof.rotation.z = Math.atan2(slopeDiff, w);
+                roof.castShadow = !state.blueprint;
+                canopyGroup.add(roof);
+
+                new TWEEN.Tween(roof.position)
+                    .to({ y: targetY }, 1200)
+                    .delay(1200) // Чекає поки виростуть стовпи
+                    .easing(TWEEN.Easing.Bounce.Out)
+                    .start();
+
+                // Розрахунок Економіки
+                const area = (w + 0.8) * (l + 0.8);
+                const cMetal = Math.round(metalWeight * PRICES.metal_kg);
+                const cRoof = Math.round(area * (state.mat === 'poly' ? PRICES.poly_m2 : PRICES.prof_m2));
+                const cWork = Math.round((cMetal + cRoof) * PRICES.work_percent);
+                
+                const fmt = n => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+
+                // Анімація цифр (лічильник)
+                animateValue('p-metal', cMetal);
+                animateValue('p-roof', cRoof);
+                animateValue('p-work', cWork);
+                animateValue('p-total', cMetal + cRoof + cWork);
+            }
+
+            // Плавний лічильник грошей
+            function animateValue(id, end) {
+                const obj = document.getElementById(id);
+                let start = parseInt(obj.innerText.replace(/\s/g, '').replace('₴','')) || 0;
+                new TWEEN.Tween({ val: start })
+                    .to({ val: end }, 1000)
+                    .onUpdate(function(obj) {
+                        document.getElementById(id).innerText = Math.round(obj.val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + ' ₴';
+                    }).start();
+            }
+
+            // --- 8. КОНТРОЛЕРИ ІНТЕРФЕЙСУ ---
+            function toggleActive(prefix, val) {
+                document.querySelectorAll(`[id^="${prefix}"]`).forEach(el => el.classList.remove('active'));
+                document.getElementById(`${prefix}-${val}`).classList.add('active');
+            }
+
+            const API = {
+                setRoof: (val) => { state.roof = val; toggleActive('btn-roof', val); buildCanopy(); },
+                setMaterial: (val) => { 
+                    state.mat = val; toggleActive('btn-mat', val); 
+                    document.getElementById('lbl-roof').innerText = val === 'poly' ? 'Полікарбонат:' : 'Профнастил:';
+                    buildCanopy(); 
+                },
+                setScale: (val) => { state.scale = val; toggleActive('btn-scale', val); updateScaleModel(); },
+                setWeather: (val) => {
+                    state.env = val; toggleActive('btn-env', val);
+                    rainSystem.visible = (val === 'rain');
+                    snowSystem.visible = (val === 'snow');
+                    
+                    if(val === 'sun') {
+                        sunLight.intensity = 1.5; ambientLight.intensity = 0.4;
+                        scene.fog.density = 0.012; scene.background.setHex(0x0a0a10);
+                    } else if(val === 'rain') {
+                        sunLight.intensity = 0.3; ambientLight.intensity = 0.2;
+                        scene.fog.density = 0.025; scene.background.setHex(0x050508);
+                    } else if(val === 'snow') {
+                        sunLight.intensity = 0.8; ambientLight.intensity = 0.8;
+                        scene.fog.density = 0.02; scene.background.setHex(0x1a1a24);
+                    }
+                },
+                toggleBlueprint: () => {
+                    state.blueprint = !state.blueprint;
+                    const btn = document.getElementById('btn-mode-bp');
+                    
+                    if(state.blueprint) {
+                        btn.style.background = 'rgba(0,136,255,0.2)';
+                        btn.innerText = '❌ Вийти з креслення';
+                        scene.background.setHex(0x040b16); // Темно-синій інженерний фон
+                        scene.fog.density = 0;
+                        sunLight.visible = false;
+                        bpLight.intensity = 1;
+                        grid.material.color.setHex(0x0088ff);
+                        plane.material = materials.bpSolid; // Робимо підлогу непрозорою темно-синьою
+                    } else {
+                        btn.style.background = 'transparent';
+                        btn.innerText = '📐 Режим креслення';
+                        API.setWeather(state.env); // Повертаємо старий фон
+                        sunLight.visible = true;
+                        bpLight.intensity = 0;
+                        grid.material.color.setHex(0x00ff88);
+                        plane.material = new THREE.MeshStandardMaterial({ color: 0x111112, roughness: 0.8 });
+                    }
+                    buildCanopy();
+                    updateScaleModel();
+                },
+                takePhoto: () => {
+                    renderer.render(scene, camera);
+                    const link = document.createElement('a');
+                    link.download = `Canopy_Project_${state.blueprint ? 'Blueprint' : 'Render'}.png`;
+                    link.href = renderer.domElement.toDataURL('image/png');
+                    link.click();
+                }
+            };
+
+            // Прив'язка повзунків (з затримкою, щоб не спамити побудову)
+            let timeout;
+            ['i-w', 'i-l', 'i-h'].forEach(id => {
+                document.getElementById(id).addEventListener('input', () => {
+                    clearTimeout(timeout);
+                    // Оновлюємо текст одразу
+                    document.getElementById('v-w').innerText = document.getElementById('i-w').value + ' м';
+                    document.getElementById('v-l').innerText = document.getElementById('i-l').value + ' м';
+                    document.getElementById('v-h').innerText = document.getElementById('i-h').value + ' м';
+                    // Будуємо з затримкою
+                    timeout = setTimeout(buildCanopy, 100); 
+                });
+            });
+
+            // --- 9. ЦИКЛ АНІМАЦІЇ ---
+            const clock = new THREE.Clock();
+            function animate() {
+                requestAnimationFrame(animate);
+                TWEEN.update();
+                controls.update();
+
+                const delta = clock.getDelta();
+
+                // Анімація дощу
+                if(rainSystem.visible) {
+                    const positions = rainSystem.geometry.attributes.position.array;
+                    for(let i=1; i<positions.length; i+=3) {
+                        positions[i] -= 40 * delta; // Швидкість падіння
+                        if(positions[i] < 0) positions[i] = 40;
+                    }
+                    rainSystem.geometry.attributes.position.needsUpdate = true;
+                }
+
+                // Анімація снігу
+                if(snowSystem.visible) {
+                    const positions = snowSystem.geometry.attributes.position.array;
+                    for(let i=0; i<positions.length; i+=3) {
+                        positions[i+1] -= 10 * delta; // Падіння
+                        positions[i] += Math.sin(Date.now() * 0.001 + i) * 0.05; // Зсув вітром по X
+                        if(positions[i+1] < 0) positions[i+1] = 40;
+                    }
+                    snowSystem.geometry.attributes.position.needsUpdate = true;
+                }
+
+                renderer.render(scene, camera);
+            }
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // Перший запуск
+            buildCanopy();
+            animate();
+
+            return API; // Експортуємо функції для кнопок HTML
+        })();
+    </script>
+</body>
+</html>
